@@ -1,3 +1,13 @@
+THIS IS MY BUILD OF THIS REPO. WONDERFUL WORK HAS BEEN DONE BY TROGLOBIT.
+BUT I HAVE ADDED THE FOLLOWING FEATURES
+
+1. SUPPORT FOR TYPST (.typ FILES)
+2. SUPPORT FOR SMOOTH SCROLLING
+
+
+
+
+
 Micro (GNU) Emacs
 =================
 [![License Badge][]][License] [![Release Badge][]][Release] [![GitHub Status][]][GitHub] [![Coverity Status][]][Coverity Scan]
