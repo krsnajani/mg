@@ -877,7 +877,8 @@ showbuffer(struct buffer *bp, struct mgwin *wp, int flags)
 				wp->w_markline = owp->w_markline;
 				break;
 			}
-	wp->w_rflag |= WFMODE | flags;
+	wp->w_linep = bp->b_headp;
+	wp->w_rflag |= WFMODE | WFFRAME | flags;
 
 	return (TRUE);
 }

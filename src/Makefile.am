@@ -70,6 +70,9 @@ endif
 if REGEX
 mg_SOURCES     += re_search.c
 endif
+if SPELL
+mg_SOURCES     += spell.c
+endif
 if MGLOG
 mg_SOURCES     += log.c log.h
 endif
@@ -115,6 +118,9 @@ mg_SOURCES     += shmode.c
 endif
 if MODE_TEXT
 mg_SOURCES     += textmode.c
+endif
+if MODE_TYPST
+mg_SOURCES     += typstmode.c
 endif
 if MODE_YAML
 mg_SOURCES     += yamlmode.c

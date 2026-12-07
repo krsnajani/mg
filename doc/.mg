@@ -2,7 +2,7 @@
 auto-indent-mode
 make-backup-files
 auto-fill-mode
-set-fill-column 72
+set-fill-column 100
 #set-default-mode c
 #column-number-mode
 auto-execute *.c c-mode

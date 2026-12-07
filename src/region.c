@@ -71,7 +71,7 @@ static const struct {
 };
 
 static	int	delregion(struct region *, int);
-static	int	getregion(struct region *);
+/* getregion is declared in def.h */
 static	int	iomux(int, char * const, int);
 static	int	preadin(int);
 static	void	pwriteout(int, char **, int *);
@@ -321,7 +321,7 @@ upperregion(int f, int n)
  * of the callers of this routine should be ready to get an ABORT status,
  * because I might add a "if regions is big, ask before clobbering" flag.
  */
-static int
+int
 getregion(struct region *rp)
 {
 	struct line	*flp, *blp;

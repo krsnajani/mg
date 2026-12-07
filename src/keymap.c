@@ -402,9 +402,16 @@ static PF metaspex[] = {
 	shellcommand		/* ! */
 };
 
+#ifdef ENABLE_SPELL
+static PF metadol[] = {
+	ispellword,		/* $ */
+	queryrepl		/* % */
+};
+#else
 static PF metapct[] = {
 	queryrepl		/* % */
 };
+#endif
 
 static PF metami[] = {
 #ifdef ENABLE_CTAGS
@@ -521,9 +528,15 @@ struct KEYMAPE (8) metamap = {
 		{
 			' ', '!', metaspex, NULL
 		},
+#ifdef ENABLE_SPELL
+		{
+			'$', '%', metadol, NULL
+		},
+#else
 		{
 			'%', '%', metapct, NULL
 		},
+#endif
 		{
 			'*', '>', metami, NULL
 		},

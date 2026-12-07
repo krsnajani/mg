@@ -406,6 +406,7 @@ struct buffer {
 	short		 b_nmodes;	/* number of non-fundamental modes */
 	char		 b_nwnd;	/* Count of windows on buffer	 */
 	char		 b_flag;	/* Flags			 */
+	char		 b_flyspell;	/* Flyspell mode active		 */
 	char		 b_fname[NFILEN]; /* File name			 */
 	char		 b_cwd[NFILEN]; /* working directory		 */
 	char		*b_nlseq;	/* Newline sequence of chars	 */
@@ -637,6 +638,7 @@ extern int	 timesh;
 int		 timetoggle(int, int);
 int		 timeupdate(void);
 int		 visualmark(int, int);
+int		 linescrollmode(int, int);
 int		 fontlock(int, int);
 typedef int	(*matchfn)(struct line *, int, int *, int *);
 void		 searchhl(matchfn, struct line *, int, int);
@@ -721,6 +723,7 @@ void		 keyseqname(char *, size_t, const KCHAR *, int);
 #define SYN_HEADING	7
 #define SYN_QUOTE	8
 #define SYN_MATCH	9	/* search match, display only	*/
+#define SYN_SPELL	10	/* misspelled word, display only */
 
 /* what the yang rules leave open at the end of a line */
 #define YANG_COMMENT	1
@@ -755,6 +758,20 @@ void		 syn_annotate(const struct syntax *);
 /* what git format-patch --cover-letter leaves for the subject and blurb */
 #define MAIL_SUBJECT	"*** SUBJECT HERE ***"
 #define MAIL_BLURB	"*** BLURB HERE ***"
+
+/* spell.c */
+#ifdef ENABLE_SPELL
+int		 ispellword(int, int);
+int		 ispellbuffer(int, int);
+int		 ispellregion(int, int);
+int		 ispelldict(int, int);
+int		 flyspellmode(int, int);
+void		 spell_mark_line(struct buffer *, const struct line *, char *);
+void		 spell_cleanup(void);
+#else
+#define spell_mark_line(bp, lp, attr)	do { } while (0)
+#define spell_cleanup()			do { } while (0)
+#endif
 
 /* register.c */
 int		 pointtoreg(int, int);
@@ -950,6 +967,7 @@ int		 inword(void);
 int		 transposeword(int, int);
 
 /* region.c X */
+int		 getregion(struct region *);
 int		 regionlines(int (*)(int, int));
 int		 indentrigidly(int, int);
 int		 linesregion(struct region *);

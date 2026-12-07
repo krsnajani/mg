@@ -114,6 +114,7 @@ int		 timesh  = FALSE;
 static int	 visual_mark = TRUE;	/* draw region after set-mark	*/
 static int	 font_lock = TRUE;	/* syntax highlighting		*/
 static int	 search_hl = TRUE;	/* highlight search matches	*/
+static int	 line_scroll = TRUE;	/* scroll one line at a time	*/
 
 static int	 vtattr = 0;		/* attributes of current byte	*/
 
@@ -464,6 +465,18 @@ visualmark(int f, int n)
 	return (TRUE);
 }
 
+int
+linescrollmode(int f, int n)
+{
+	if (f & FFARG)
+		line_scroll = n > 0;
+	else
+		line_scroll = !line_scroll;
+	ewprintf("Line scroll mode %sabled", line_scroll ? "en" : "dis");
+
+	return (TRUE);
+}
+
 #ifdef ENABLE_SYNTAX
 int
 fontlock(int f, int n)
@@ -593,8 +606,12 @@ static char *
 synline(struct line *lp)
 {
 	char	*attr;
+	int	 fly = 0;
 
-	if (vsyn.sy == NULL)
+#ifdef ENABLE_SPELL
+	fly = (vsyn.bp != NULL && vsyn.bp->b_flyspell);
+#endif
+	if (vsyn.sy == NULL && !fly)
 		return (NULL);
 	if (llength(lp) > vsyn.attrsz) {
 		if ((attr = realloc(vsyn.attr, llength(lp))) == NULL) {
@@ -604,10 +621,16 @@ synline(struct line *lp)
 		vsyn.attr = attr;
 		vsyn.attrsz = llength(lp);
 	}
-	if (lp != vsyn.nextlp)
-		vsyn.incom = syn_state(vsyn.sy, vsyn.bp, lp);
-	vsyn.incom = syn_parse(vsyn.sy, lp, vsyn.incom, vsyn.attr);
-	vsyn.nextlp = lforw(lp);
+	if (vsyn.sy != NULL) {
+		if (lp != vsyn.nextlp)
+			vsyn.incom = syn_state(vsyn.sy, vsyn.bp, lp);
+		vsyn.incom = syn_parse(vsyn.sy, lp, vsyn.incom, vsyn.attr);
+		vsyn.nextlp = lforw(lp);
+	} else if (llength(lp) > 0) {
+		memset(vsyn.attr, SYN_NONE, llength(lp));
+	}
+	if (fly)
+		spell_mark_line(vsyn.bp, lp, vsyn.attr);
 	return (vsyn.attr);
 }
 
@@ -1132,6 +1155,58 @@ update(int modelinecolor)
 
 		if ((wp->w_rflag & WFFRAME) == 0 && winshows(wp, wp->w_dotp))
 			goto out;
+		if ((wp->w_rflag & WFFRAME) == 0 && line_scroll) {
+			struct line	*up, *dn, *head, *start;
+			int		 above, found, rows;
+
+			head = wp->w_bufp->b_headp;
+			start = wp->w_linep;
+			if (start == head)
+				goto reframe_center;
+			up = dn = start;
+			above = FALSE;
+			found = FALSE;
+			while (up != head || dn != head) {
+				if (up != head) {
+					up = lback(up);
+					if (up == wp->w_dotp) {
+						above = TRUE;
+						found = TRUE;
+						break;
+					}
+					if (up == start)
+						break;
+				}
+				if (dn != head) {
+					dn = lforw(dn);
+					if (dn == wp->w_dotp) {
+						found = TRUE;
+						break;
+					}
+					if (dn == start)
+						break;
+				}
+			}
+			if (!found)
+				goto reframe_center;
+			if (above) {
+				wp->w_linep = wp->w_dotp;
+			} else {
+				i = wp->w_ntrows - linerows(wp->w_dotp, wp);
+				lp = wp->w_dotp;
+				while (i > 0 && lback(lp) != head) {
+					rows = linerows(lback(lp), wp);
+					if (rows > i)
+						break;
+					lp = lback(lp);
+					i -= rows;
+				}
+				wp->w_linep = lp;
+			}
+			wp->w_rflag |= WFFULL;
+			goto out;
+		}
+	reframe_center:
 		/*
 		 * Put the middle-line in place.
 		 */

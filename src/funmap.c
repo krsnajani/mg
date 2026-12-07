@@ -164,6 +164,9 @@ static struct funmap functnames[] = {
 	{findtag, "find-tag", 1, NULL},
 	{findtagother, "find-tag-other-window", 1, NULL},
 #endif
+#ifdef ENABLE_SPELL
+	{flyspellmode, "flyspell-mode", 0, NULL},
+#endif
 #ifdef ENABLE_SYNTAX
 	{fontlock, "font-lock-mode", 0, NULL},
 #endif
@@ -193,6 +196,12 @@ static struct funmap functnames[] = {
 	{fillword, "insert-with-wrap", 1, NULL},
 	{backisearch, "isearch-backward", 1, NULL},
 	{forwisearch, "isearch-forward", 1, NULL},
+#ifdef ENABLE_SPELL
+	{ispellbuffer, "ispell-buffer", 0, NULL},
+	{ispelldict, "ispell-change-dictionary", 0, NULL},
+	{ispellregion, "ispell-region", 0, NULL},
+	{ispellword, "ispell-word", 0, NULL},
+#endif
 	{joinline, "join-line", 0, NULL},
 	{jumptoreg, "jump-to-register", 0, NULL},
 	{justone, "just-one-space", 0, NULL},
@@ -209,6 +218,7 @@ static struct funmap functnames[] = {
 	{delfword, "kill-word", 1, NULL},
 	{toggleleavetmp, "leave-tmpdir-backups", 0, NULL},
 	{linenotoggle, "line-number-mode", 0, NULL},
+	{linescrollmode, "line-scroll-mode", 0, NULL},
 	{listbuffers, "list-buffers", 0, NULL},
 	{evalfile, "load", 1, NULL},
 	{localbind, "local-set-key", 1, NULL},

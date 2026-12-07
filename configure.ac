@@ -1,5 +1,5 @@
 # Written by Joachim Wiberg <troglobit@gmail.com> and put in the public domain.
-m4_define([MG_MODES], [cmake conf diff git go json m4 make markdown python sh text yaml yang])
+m4_define([MG_MODES], [cmake conf diff git go json m4 make markdown python sh text typst yaml yang])
 AC_INIT([Mg], [4.8], [https://github.com/troglobit/mg/issues], [mg])
 AC_CONFIG_AUX_DIR(build-aux)
 AM_INIT_AUTOMAKE([1.11 foreign])
@@ -56,6 +56,7 @@ AC_ARG_ENABLE(help,     AS_HELP_STRING([--disable-help],     [Disable C-h help, 
 AC_ARG_ENABLE(ido,      AS_HELP_STRING([--disable-ido],      [Disable ido-mode, substring matching at prompts]))
 AC_ARG_ENABLE(project,  AS_HELP_STRING([--disable-project],  [Disable C-c p project commands]))
 AC_ARG_ENABLE(regexp,   AS_HELP_STRING([--disable-regexp],   [Disable full regexp search]))
+AC_ARG_ENABLE(spell,    AS_HELP_STRING([--disable-spell],    [Disable native spell checking via aspell]))
 AC_ARG_ENABLE(syntax,   AS_HELP_STRING([--disable-syntax],   [Disable syntax highlighting and comment-dwim]))
 AC_ARG_ENABLE(togglenl, AS_HELP_STRING([--disable-togglenl], [Disable toggle-newline-prompt extension]))
 AC_ARG_ENABLE(vc,       AS_HELP_STRING([--disable-vc],       [Disable C-x v version control, for git]))
@@ -128,6 +129,7 @@ AS_IF([test "x$enable_all" = "xno"],
 	enable_ido="no"
 	enable_project="no"
 	enable_regexp="no"
+	enable_spell="no"
 	enable_togglenl="no"
 	enable_syntax="no"
 	enable_vc="no"
@@ -176,6 +178,38 @@ AS_IF([test "x$enable_help" != "xno"], enable_help="yes"
 AS_IF([test "x$enable_regexp" != "xno"], enable_regexp="yes"
 	AC_DEFINE(REGEX, 1, [Enable regexp search support]))
 
+AS_IF([test "x$enable_spell" != "xno"], [
+	AC_CHECK_HEADERS([aspell.h])
+	AS_IF([test "x$ac_cv_header_aspell_h" != "xyes"], [
+		for d in /opt/homebrew /usr/local; do
+			if test -f "$d/include/aspell.h"; then
+				CPPFLAGS="$CPPFLAGS -I$d/include"
+				LDFLAGS="$LDFLAGS -L$d/lib"
+				unset ac_cv_header_aspell_h
+				AC_CHECK_HEADERS([aspell.h])
+				break
+			fi
+		done
+	])
+	AS_IF([test "x$ac_cv_header_aspell_h" = "xyes"], [
+		AC_CHECK_LIB([aspell], [new_aspell_speller], [
+			LIBS="-laspell $LIBS"
+			enable_spell="yes"
+			AC_DEFINE(ENABLE_SPELL, 1, [Enable native spell checking via aspell])
+		], [
+			AS_IF([test "x$enable_spell" = "xyes"],
+				[AC_MSG_ERROR([Cannot find libaspell, install aspell or build --disable-spell])])
+			enable_spell="no"
+			spell_status="(libaspell not found)"
+		])
+	], [
+		AS_IF([test "x$enable_spell" = "xyes"],
+			[AC_MSG_ERROR([Cannot find aspell.h, install aspell or build --disable-spell])])
+		enable_spell="no"
+		spell_status="(aspell.h not found)"
+	])
+])
+
 AS_IF([test "x$enable_project" != "xno"], enable_project="yes"
 	AC_DEFINE(ENABLE_PROJECT, 1, [Enable C-c p project commands]))
 
@@ -223,6 +257,7 @@ AS_IF([test "x$with_mglog" != "xno"],
 
 # Control build with automake flags
 AM_CONDITIONAL(REGEX,    [test "x$enable_regexp"   = "xyes"])
+AM_CONDITIONAL(SPELL,    [test "x$enable_spell"    = "xyes"])
 AM_CONDITIONAL(SYNTAX,   [test "x$enable_syntax"   = "xyes"])
 AM_CONDITIONAL(AUTOEXEC, [test "x$enable_autoexec" = "xyes"])
 AM_CONDITIONAL(AUTOREVERT, [test "x$enable_autorevert" = "xyes"])
@@ -282,6 +317,7 @@ cat <<EOF
   ido-mode.......: $enable_ido
   project........: $enable_project
   regexp.........: $enable_regexp
+  spell..........: $enable_spell $spell_status
   syntax.........: $enable_syntax
   file modes.....: ${modes:-no}
   toggle newline.: $enable_togglenl

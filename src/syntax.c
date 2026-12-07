@@ -170,6 +170,9 @@ static int	 diff_parse(const struct line *, int, char *);
 #ifdef MODE_MARKDOWN
 static int	 md_parse(const struct line *, int, char *);
 #endif
+#ifdef MODE_TYPST
+static int	 typst_parse(const struct line *, int, char *);
+#endif
 #ifdef MODE_YAML
 static int	 yaml_parse(const struct line *, int, char *);
 #endif
@@ -269,6 +272,10 @@ static const struct syntax syntab[] = {
 #ifdef MODE_MARKDOWN
 	{ .sy_mode = "markdown", .sy_parse = md_parse,
 	    .sy_cstart = "<!--", .sy_cend = "-->" },
+#endif
+#ifdef MODE_TYPST
+	{ .sy_mode = "typst", .sy_parse = typst_parse,
+	    .sy_cstart = "//" },
 #endif
 #ifdef MODE_YAML
 	{ .sy_mode = "yaml", .sy_parse = yaml_parse, .sy_cstart = "#" },
@@ -1202,6 +1209,211 @@ md_parse(const struct line *lp, int state, char *attr)
 
 	state = md_line(lp, state & 0xff, attr, &list);
 	return (state | (list << 8));
+}
+#endif
+
+#ifdef MODE_TYPST
+static const char *typst_keywords[] = {
+	"let", "set", "show", "if", "else", "for", "while", "import",
+	"include", "return", "break", "continue", "context", "in",
+	"not", "and", "or", "as", "none", "auto", "true", "false",
+	NULL
+};
+
+static int
+typst_isident(int c)
+{
+	return (isalnum((unsigned char)c) || c == '_' || c == '-');
+}
+
+static int
+typst_iskeyword(const struct line *lp, int start, int end)
+{
+	const char **kw;
+	int n = end - start;
+
+	for (kw = typst_keywords; *kw != NULL; kw++) {
+		if ((int)strlen(*kw) == n &&
+		    memcmp(ltext(lp) + start, *kw, (size_t)n) == 0)
+			return (1);
+	}
+	return (0);
+}
+
+static int
+typst_parse(const struct line *lp, int state, char *attr)
+{
+	int	 len = llength(lp);
+	int	 i = 0, j, c;
+
+	if (state == 1) {
+		for (; i + 1 < len; i++) {
+			if (lgetc(lp, i) == '*' && lgetc(lp, i + 1) == '/') {
+				setattrs(attr, 0, i + 2, SYN_COMMENT);
+				i += 2;
+				state = 0;
+				break;
+			}
+		}
+		if (state == 1) {
+			setattrs(attr, 0, len, SYN_COMMENT);
+			return (1);
+		}
+	} else if (state == 2) {
+		while (i < len && isblank((unsigned char)lgetc(lp, i)))
+			i++;
+		if (i + 2 < len && lgetc(lp, i) == '`' &&
+		    lgetc(lp, i + 1) == '`' && lgetc(lp, i + 2) == '`') {
+			setattrs(attr, 0, i + 3, SYN_STRING);
+			i += 3;
+			state = 0;
+		} else {
+			setattrs(attr, 0, len, SYN_STRING);
+			return (2);
+		}
+	}
+
+	if (i == 0) {
+		while (i < len && isblank((unsigned char)lgetc(lp, i)))
+			i++;
+		if (i < len && lgetc(lp, i) == '=') {
+			j = i;
+			while (j < len && lgetc(lp, j) == '=')
+				j++;
+			if (j == len || isblank((unsigned char)lgetc(lp, j))) {
+				setattrs(attr, i, len - i, SYN_HEADING);
+				return (0);
+			}
+		}
+		if (i + 1 < len && (lgetc(lp, i) == '-' || lgetc(lp, i) == '+') &&
+		    isblank((unsigned char)lgetc(lp, i + 1))) {
+			setattr(attr, i, SYN_TYPE);
+			i += 2;
+		}
+	}
+
+	for (; i < len; i++) {
+		c = lgetc(lp, i);
+		if (c == '\\' && i + 1 < len) {
+			i++;
+			continue;
+		}
+		if (c == '/' && i + 1 < len && lgetc(lp, i + 1) == '/') {
+			setattrs(attr, i, len - i, SYN_COMMENT);
+			break;
+		}
+		if (c == '/' && i + 1 < len && lgetc(lp, i + 1) == '*') {
+			for (j = i + 2; j + 1 < len; j++) {
+				if (lgetc(lp, j) == '*' &&
+				    lgetc(lp, j + 1) == '/') {
+					j += 2;
+					break;
+				}
+			}
+			if (j + 1 >= len && !(j >= i + 4 &&
+			    lgetc(lp, j - 2) == '*' && lgetc(lp, j - 1) == '/')) {
+				setattrs(attr, i, len - i, SYN_COMMENT);
+				return (1);
+			}
+			setattrs(attr, i, j - i, SYN_COMMENT);
+			i = j - 1;
+			continue;
+		}
+		if (c == '`') {
+			if (i + 2 < len && lgetc(lp, i + 1) == '`' &&
+			    lgetc(lp, i + 2) == '`') {
+				for (j = i + 3; j + 2 < len; j++) {
+					if (lgetc(lp, j) == '`' &&
+					    lgetc(lp, j + 1) == '`' &&
+					    lgetc(lp, j + 2) == '`') {
+						j += 3;
+						setattrs(attr, i, j - i,
+						    SYN_STRING);
+						i = j - 1;
+						j = -1;
+						break;
+					}
+				}
+				if (j != -1) {
+					setattrs(attr, i, len - i, SYN_STRING);
+					return (2);
+				}
+				continue;
+			}
+			for (j = i + 1; j < len && lgetc(lp, j) != '`'; j++)
+				;
+			if (j < len)
+				j++;
+			setattrs(attr, i, j - i, SYN_STRING);
+			i = j - 1;
+			continue;
+		}
+		if (c == '"') {
+			for (j = i + 1; j < len; j++) {
+				if (lgetc(lp, j) == '\\' && j + 1 < len) {
+					j++;
+					continue;
+				}
+				if (lgetc(lp, j) == '"') {
+					j++;
+					break;
+				}
+			}
+			setattrs(attr, i, j - i, SYN_STRING);
+			i = j - 1;
+			continue;
+		}
+		if (c == '$') {
+			for (j = i + 1; j < len; j++) {
+				if (lgetc(lp, j) == '\\' && j + 1 < len) {
+					j++;
+					continue;
+				}
+				if (lgetc(lp, j) == '$') {
+					j++;
+					break;
+				}
+			}
+			setattrs(attr, i, j - i, SYN_TYPE);
+			i = j - 1;
+			continue;
+		}
+		if (c == '#') {
+			if (i + 1 < len && (isalpha((unsigned char)lgetc(lp, i + 1)) ||
+			    lgetc(lp, i + 1) == '_')) {
+				for (j = i + 2; j < len &&
+				    typst_isident(lgetc(lp, j)); j++)
+					;
+				setattrs(attr, i, j - i,
+				    typst_iskeyword(lp, i + 1, j) ?
+				    SYN_KEYWORD : SYN_TYPE);
+				i = j - 1;
+			} else {
+				setattr(attr, i, SYN_KEYWORD);
+			}
+			continue;
+		}
+		if (c == '@' && i + 1 < len && typst_isident(lgetc(lp, i + 1))) {
+			for (j = i + 2; j < len && (typst_isident(lgetc(lp, j)) ||
+			    lgetc(lp, j) == ':'); j++)
+				;
+			setattrs(attr, i, j - i, SYN_PREPROC);
+			i = j - 1;
+			continue;
+		}
+		if (c == '<' && i + 1 < len &&
+		    (isalpha((unsigned char)lgetc(lp, i + 1)) ||
+		    lgetc(lp, i + 1) == '_')) {
+			for (j = i + 2; j < len && (typst_isident(lgetc(lp, j)) ||
+			    lgetc(lp, j) == ':'); j++)
+				;
+			if (j < len && lgetc(lp, j) == '>') {
+				setattrs(attr, i, j + 1 - i, SYN_PREPROC);
+				i = j;
+			}
+		}
+	}
+	return (state);
 }
 #endif
 
